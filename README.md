@@ -212,5 +212,5 @@ Trình tự khi phải chờ (hàm `sb_wait_readable` và `sb_wait_writable`): l
 
 Module biên dịch bằng cờ chuẩn của Kbuild cộng `-Wall -Wno-unused-parameter`, không có cảnh báo nào từ `sbpipe.c`. `-Wno-unused-parameter` để tránh cảnh báo cho các tham số `inode` và `ppos` mà các hàm của `file_operations` buộc phải khai báo nhưng không dùng. Khi thử thêm `-Wextra` cho module, các cảnh báo xuất hiện nằm trong header của kernel (`-Wtype-limits`), không nằm trong `sbpipe.c`, nên không đưa `-Wextra` vào `Makefile`. `test_sbpipe.c` biên dịch với `-Wall -Wextra -O2` và không có cảnh báo.
 
-Khi build, `modpost` có thể in dòng "You may get many unresolved symbol warnings" nếu cây kernel chưa được build đầy đủ. Đó là thông báo của cây kernel, không liên quan tới code.
+
 
