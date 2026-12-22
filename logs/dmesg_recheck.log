@@ -1,0 +1,5 @@
+[  711.062901] sbpipe: loaded, 2 devices, major 248, capacity 4096
+[  735.077524] sbpipe: unloaded
+[  735.485694] sbpipe: capacity must be 64..1048576, got 10
+[  735.828660] sbpipe: loaded, 2 devices, major 248, capacity 100
+[  741.148986] sbpipe: unloaded

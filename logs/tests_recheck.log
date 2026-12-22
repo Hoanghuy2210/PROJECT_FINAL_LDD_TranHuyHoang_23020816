@@ -1,0 +1,102 @@
+=== platform ===
+date   : 2026-12-21T18:43:47+00:00
+kernel : 5.15.163
+cpus   : 3
+memory : 963 MB
+
+=== load module (capacity=4096) ===
+[PASS] M00  insmod sbpipe.ko
+crw-rw-rw- 1 root root 248, 0 Dec 21 18:43 /dev/sbpipe0
+crw-rw-rw- 1 root root 248, 1 Dec 21 18:43 /dev/sbpipe1
+248 sbpipe
+4096
+
+=== C test-suite (default capacity) ===
+sbpipe test-suite: capacity=4096 cpus=3 stress=10s bulk=5s
+[PASS] T01  R1     read: oldest first, at most requested
+[PASS] T02  R1     read removes bytes (no double read)
+[PASS] T03  R1,R4  FIFO order across ring wrap-around
+[PASS] T04  R3     empty + no writer -> EOF (0)
+[PASS] T05  R2,C2  empty + writer open -> sleep, woken by write
+[PASS] T06  R3     last writer closes -> sleeping reader gets 0
+[PASS] T07  R4     write stores as many bytes as fit
+[PASS] T08  R5     write on full buffer sleeps until read
+[PASS] T09  R6     write <= 64 bytes is all-or-nothing
+[PASS] T10  R7     O_NONBLOCK -> EAGAIN (and EOF stays 0)
+[PASS] T11  R8     signal during read -> -ERESTARTSYS (EINTR)
+[PASS] T12  R8     signal during write -> -ERESTARTSYS (EINTR)
+[PASS] T13  R8     SA_RESTART: call restarted transparently
+[PASS] T14  R9     read with bad user pointer -> EFAULT
+[PASS] T15  R9     write with bad user pointer -> EFAULT
+[PASS] T16  R10    poll(): readable iff data, writable iff room
+[PASS] T17  R10    poll(): sleeping poll woken by read/write/EOF
+[PASS] T18  S4     stream: lseek/pread -> ESPIPE
+      major=248 minors=0,1
+[PASS] T19  S2     two char devices, same major, sysfs+/proc
+[PASS] T20  S3     devices share no state
+      capacity = 4096 bytes per device
+[PASS] T21  S3     capacity parameter honoured
+      CHECK FAILED t_recheck_reader:625: round 8: 3 readers returned after a 1-byte write, expected exactly 1 (the others must go back to sleep)
+[FAIL] T22  R2,C2  woken readers re-check: 1 byte, 1 winner
+      CHECK FAILED t_recheck_writer:677: round 0: writer 0 wrote 0 instead of 20
+[FAIL] T23  R5,C2  woken writers re-check: room for 1, 1 winner
+      10 s, 2 devices x (4 writers + 4 readers), 61-byte records
+      dev0: wrote=221167 read=221160 lost=7 dup=0 bad_checksum=7 bad_header=0 short_reads=2 fifo_viol=0 rd_err=0 wr_err=3
+      dev1: wrote=222220 read=222118 lost=102 dup=0 bad_checksum=102 bad_header=0 short_reads=2 fifo_viol=0 rd_err=0 wr_err=3
+      CHECK FAILED t_stress_records:927: data integrity violated (lost/duplicated/mixed bytes) - see counters above
+[FAIL] S01  C1,R6  stress: 4W+4R x 2 devices, atomic records
+      5 s, 2 devices x (4 writers + 4 readers), 65..1500-byte writes
+      dev0: bytes written=12187283 read=12187283
+      dev1: bytes written=13776601 read=13776601
+[PASS] S02  C1,R4  stress: large writes, byte accounting
+SUMMARY: 22 passed, 3 failed
+test_sbpipe exit status 1
+
+=== module life-cycle ===
+[PASS] M01  rmmod refused while a file is open: rmmod: ERROR: Module sbpipe is in use
+[PASS] M01b  refcnt=2 while open
+[PASS] M02  rmmod after close: module, nodes, class and major all gone
+[PASS] M03  capacity=10 rejected, nothing left behind
+
+=== C test-suite again with capacity=100 (stress tests skipped) ===
+sbpipe test-suite: capacity=100 cpus=3 stress=10s bulk=5s
+[PASS] T01  R1     read: oldest first, at most requested
+[PASS] T02  R1     read removes bytes (no double read)
+[PASS] T03  R1,R4  FIFO order across ring wrap-around
+[PASS] T04  R3     empty + no writer -> EOF (0)
+[PASS] T05  R2,C2  empty + writer open -> sleep, woken by write
+[PASS] T06  R3     last writer closes -> sleeping reader gets 0
+[PASS] T07  R4     write stores as many bytes as fit
+[PASS] T08  R5     write on full buffer sleeps until read
+[PASS] T09  R6     write <= 64 bytes is all-or-nothing
+[PASS] T10  R7     O_NONBLOCK -> EAGAIN (and EOF stays 0)
+[PASS] T11  R8     signal during read -> -ERESTARTSYS (EINTR)
+[PASS] T12  R8     signal during write -> -ERESTARTSYS (EINTR)
+[PASS] T13  R8     SA_RESTART: call restarted transparently
+[PASS] T14  R9     read with bad user pointer -> EFAULT
+[PASS] T15  R9     write with bad user pointer -> EFAULT
+[PASS] T16  R10    poll(): readable iff data, writable iff room
+[PASS] T17  R10    poll(): sleeping poll woken by read/write/EOF
+[PASS] T18  S4     stream: lseek/pread -> ESPIPE
+      major=248 minors=0,1
+[PASS] T19  S2     two char devices, same major, sysfs+/proc
+[PASS] T20  S3     devices share no state
+      capacity = 100 bytes per device
+[PASS] T21  S3     capacity parameter honoured
+      CHECK FAILED t_recheck_reader:625: round 1: 2 readers returned after a 1-byte write, expected exactly 1 (the others must go back to sleep)
+[FAIL] T22  R2,C2  woken readers re-check: 1 byte, 1 winner
+      CHECK FAILED t_recheck_writer:664: round 0: writer wrote 0
+[FAIL] T23  R5,C2  woken writers re-check: room for 1, 1 winner
+SUMMARY: 21 passed, 2 failed
+[FAIL] M04  behaviour tests failed with capacity=100
+[PASS] M05  final rmmod, nothing left
+
+=== dmesg check ===
+[  711.062901] sbpipe: loaded, 2 devices, major 248, capacity 4096
+[  735.077524] sbpipe: unloaded
+[  735.485694] sbpipe: capacity must be 64..1048576, got 10
+[  735.828660] sbpipe: loaded, 2 devices, major 248, capacity 100
+[  741.148986] sbpipe: unloaded
+[PASS] D01  dmesg clean: no oops, BUG or WARNING during the test run
+
+TESTS FAILED: 2 problem(s)

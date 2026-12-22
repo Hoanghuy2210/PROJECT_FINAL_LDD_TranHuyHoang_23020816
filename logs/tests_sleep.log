@@ -1,0 +1,116 @@
+=== platform ===
+date   : 2026-12-21T18:46:10+00:00
+kernel : 5.15.163
+cpus   : 3
+memory : 963 MB
+
+=== load module (capacity=4096) ===
+[PASS] M00  insmod sbpipe.ko
+crw-rw-rw- 1 root root 248, 0 Dec 21 18:46 /dev/sbpipe0
+crw-rw-rw- 1 root root 248, 1 Dec 21 18:46 /dev/sbpipe1
+248 sbpipe
+4096
+
+=== C test-suite (default capacity) ===
+sbpipe test-suite: capacity=4096 cpus=3 stress=10s bulk=5s
+[PASS] T01  R1     read: oldest first, at most requested
+[PASS] T02  R1     read removes bytes (no double read)
+[PASS] T03  R1,R4  FIFO order across ring wrap-around
+[PASS] T04  R3     empty + no writer -> EOF (0)
+      killed by signal 14 (timeout: deadlock or lost wake-up?)
+[FAIL] T05  R2,C2  empty + writer open -> sleep, woken by write
+      killed by signal 14 (timeout: deadlock or lost wake-up?)
+[FAIL] T06  R3     last writer closes -> sleeping reader gets 0
+[PASS] T07  R4     write stores as many bytes as fit
+      killed by signal 14 (timeout: deadlock or lost wake-up?)
+[FAIL] T08  R5     write on full buffer sleeps until read
+      killed by signal 14 (timeout: deadlock or lost wake-up?)
+[FAIL] T09  R6     write <= 64 bytes is all-or-nothing
+[PASS] T10  R7     O_NONBLOCK -> EAGAIN (and EOF stays 0)
+[PASS] T11  R8     signal during read -> -ERESTARTSYS (EINTR)
+[PASS] T12  R8     signal during write -> -ERESTARTSYS (EINTR)
+      killed by signal 14 (timeout: deadlock or lost wake-up?)
+[FAIL] T13  R8     SA_RESTART: call restarted transparently
+[PASS] T14  R9     read with bad user pointer -> EFAULT
+[PASS] T15  R9     write with bad user pointer -> EFAULT
+[PASS] T16  R10    poll(): readable iff data, writable iff room
+[PASS] T17  R10    poll(): sleeping poll woken by read/write/EOF
+[PASS] T18  S4     stream: lseek/pread -> ESPIPE
+      major=248 minors=0,1
+[PASS] T19  S2     two char devices, same major, sysfs+/proc
+[PASS] T20  S3     devices share no state
+      capacity = 4096 bytes per device
+[PASS] T21  S3     capacity parameter honoured
+      killed by signal 14 (timeout: deadlock or lost wake-up?)
+[FAIL] T22  R2,C2  woken readers re-check: 1 byte, 1 winner
+      killed by signal 14 (timeout: deadlock or lost wake-up?)
+[FAIL] T23  R5,C2  woken writers re-check: room for 1, 1 winner
+      10 s, 2 devices x (4 writers + 4 readers), 61-byte records
+      dev0 writer 0 HUNG
+      dev0 writer 1 HUNG
+      dev0 writer 2 HUNG
+      dev0 writer 3 HUNG
+      dev0: wrote=0 read=0 lost=0 dup=0 bad_checksum=0 bad_header=0 short_reads=0 fifo_viol=0 rd_err=0 wr_err=0
+      killed by signal 14 (timeout: deadlock or lost wake-up?)
+[FAIL] S01  C1,R6  stress: 4W+4R x 2 devices, atomic records
+      5 s, 2 devices x (4 writers + 4 readers), 65..1500-byte writes
+      dev0 writer HUNG
+[FAIL] S02  C1,R4  stress: large writes, byte accounting
+SUMMARY: 16 passed, 9 failed
+test_sbpipe exit status 1
+
+=== module life-cycle ===
+[PASS] M01  rmmod refused while a file is open: rmmod: ERROR: Module sbpipe is in use
+[PASS] M01b  refcnt=2 while open
+[PASS] M02  rmmod after close: module, nodes, class and major all gone
+[PASS] M03  capacity=10 rejected, nothing left behind
+
+=== C test-suite again with capacity=100 (stress tests skipped) ===
+sbpipe test-suite: capacity=100 cpus=3 stress=10s bulk=5s
+[PASS] T01  R1     read: oldest first, at most requested
+[PASS] T02  R1     read removes bytes (no double read)
+[PASS] T03  R1,R4  FIFO order across ring wrap-around
+[PASS] T04  R3     empty + no writer -> EOF (0)
+      killed by signal 14 (timeout: deadlock or lost wake-up?)
+[FAIL] T05  R2,C2  empty + writer open -> sleep, woken by write
+      killed by signal 14 (timeout: deadlock or lost wake-up?)
+[FAIL] T06  R3     last writer closes -> sleeping reader gets 0
+[PASS] T07  R4     write stores as many bytes as fit
+      killed by signal 14 (timeout: deadlock or lost wake-up?)
+[FAIL] T08  R5     write on full buffer sleeps until read
+      killed by signal 14 (timeout: deadlock or lost wake-up?)
+[FAIL] T09  R6     write <= 64 bytes is all-or-nothing
+[PASS] T10  R7     O_NONBLOCK -> EAGAIN (and EOF stays 0)
+[PASS] T11  R8     signal during read -> -ERESTARTSYS (EINTR)
+[PASS] T12  R8     signal during write -> -ERESTARTSYS (EINTR)
+      killed by signal 14 (timeout: deadlock or lost wake-up?)
+[FAIL] T13  R8     SA_RESTART: call restarted transparently
+[PASS] T14  R9     read with bad user pointer -> EFAULT
+[PASS] T15  R9     write with bad user pointer -> EFAULT
+[PASS] T16  R10    poll(): readable iff data, writable iff room
+[PASS] T17  R10    poll(): sleeping poll woken by read/write/EOF
+[PASS] T18  S4     stream: lseek/pread -> ESPIPE
+      major=248 minors=0,1
+[PASS] T19  S2     two char devices, same major, sysfs+/proc
+[PASS] T20  S3     devices share no state
+      capacity = 100 bytes per device
+[PASS] T21  S3     capacity parameter honoured
+      killed by signal 14 (timeout: deadlock or lost wake-up?)
+[FAIL] T22  R2,C2  woken readers re-check: 1 byte, 1 winner
+      killed by signal 14 (timeout: deadlock or lost wake-up?)
+[FAIL] T23  R5,C2  woken writers re-check: room for 1, 1 winner
+SUMMARY: 16 passed, 7 failed
+[FAIL] M04  behaviour tests failed with capacity=100
+[PASS] M05  final rmmod, nothing left
+
+=== dmesg check ===
+[  854.231791] sbpipe: loaded, 2 devices, major 248, capacity 4096
+[  980.159309] kworker/dying (58) used greatest stack depth: 12488 bytes left
+[ 1315.793424] kworker/dying (344) used greatest stack depth: 12280 bytes left
+[ 1403.085715] sbpipe: unloaded
+[ 1403.519044] sbpipe: capacity must be 64..1048576, got 10
+[ 1404.096713] sbpipe: loaded, 2 devices, major 248, capacity 100
+[ 1826.702904] sbpipe: unloaded
+[PASS] D01  dmesg clean: no oops, BUG or WARNING during the test run
+
+TESTS FAILED: 2 problem(s)

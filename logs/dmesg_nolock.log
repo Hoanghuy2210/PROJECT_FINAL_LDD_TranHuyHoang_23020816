@@ -1,0 +1,6 @@
+[  497.706942] sbpipe: loading out-of-tree module taints kernel.
+[  497.750958] sbpipe: loaded, 2 devices, major 248, capacity 4096
+[  648.700448] sbpipe: unloaded
+[  649.098884] sbpipe: capacity must be 64..1048576, got 10
+[  649.474062] sbpipe: loaded, 2 devices, major 248, capacity 100
+[  658.478717] sbpipe: unloaded

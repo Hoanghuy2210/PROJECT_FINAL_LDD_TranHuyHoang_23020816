@@ -1,0 +1,7 @@
+[  854.231791] sbpipe: loaded, 2 devices, major 248, capacity 4096
+[  980.159309] kworker/dying (58) used greatest stack depth: 12488 bytes left
+[ 1315.793424] kworker/dying (344) used greatest stack depth: 12280 bytes left
+[ 1403.085715] sbpipe: unloaded
+[ 1403.519044] sbpipe: capacity must be 64..1048576, got 10
+[ 1404.096713] sbpipe: loaded, 2 devices, major 248, capacity 100
+[ 1826.702904] sbpipe: unloaded
