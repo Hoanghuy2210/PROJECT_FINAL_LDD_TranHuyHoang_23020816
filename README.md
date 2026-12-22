@@ -13,7 +13,7 @@ Module `sbpipe.ko` tạo hai thiết bị `/dev/sbpipe0` và `/dev/sbpipe1`. M�
 | Máy chủ | Ubuntu chạy trong VirtualBox, biên dịch module bằng Kbuild với cây kernel `~/linux-5.15.163` |
 | Máy ảo | QEMU x86-64, `-smp 3`, `-m 1024` (guest báo 963 MB) |
 | Guest | Ubuntu 24.04 LTS, kernel 5.15.163 tự build, đăng nhập bằng user `student` |
-| Kernel debug | lockdep (`PROVE_LOCKING`) đã bật, xác nhận trong `dmesg_full.log`: `Lock dependency validator: Copyright (c) 2006 Red Hat, Inc., Ingo Molnar` và `rcu: RCU lockdep checking is enabled.` Các tùy chọn khác: xem lệnh kiểm tra ở mục 1 |
+| Kernel debug | `CONFIG_PROVE_LOCKING=y`, `CONFIG_DEBUG_SPINLOCK=y`, `CONFIG_DEBUG_MUTEXES=y`, `CONFIG_DEBUG_ATOMIC_SLEEP=y` (xem `logs/kernel_config.txt`); `dmesg_full.log` cũng có `Lock dependency validator: …` và `rcu: RCU lockdep checking is enabled.` |
 
 Lệnh khởi động guest:
 
@@ -130,22 +130,22 @@ Các lệnh này build bản lỗi, chạy bộ test trên guest, rồi build l�
 
 ## Kết quả
 
-Bốn lần chạy dưới đây nằm trong **cùng một lần boot guest** (`logs/dmesg_full.log`, từ 0 đến 6096 s) và được chạy theo thứ tự `bug-nolock` (17:37), `bug-recheck` (18:06), `bug-sleep` (18:50), cuối cùng là bản đúng (19:09, ngày 20/12/2026). Chi tiết từng test trong `TEST_CASES.md`.
+Bốn lần chạy dưới đây nằm trong **cùng một lần boot guest** (`logs/dmesg_full.log`, từ 0 đến 2087 s) và được chạy theo thứ tự `bug-nolock` (18:40), `bug-recheck` (18:43), `bug-sleep` (18:46), cuối cùng là bản đúng (19:03, ngày 21/12/2026). Chi tiết từng test trong `TEST_CASES.md`. Bằng chứng biên dịch và cấu hình kernel: `logs/build.log` (chỉ có một thông báo của Kbuild về khác biệt bản vá gcc 13.3.0, không có cảnh báo nào từ `sbpipe.c`), `logs/build_test.log` (rỗng: `gcc -Wall -Wextra` không cảnh báo) và `logs/kernel_config.txt`.
 
 ### Driver đúng (`tests_final.log`, stress 60 s và 15 s)
 
 | Hạng mục | Kết quả |
 |---|---|
 | Test hành vi T01–T23, capacity 4096 | 23/23 đạt |
-| S01, stress bản ghi 61 byte | đạt. dev0 ghi và đọc đúng 1 004 697 bản ghi, dev1 978 802. Cả hai: lost = 0, dup = 0, checksum hỏng = 0, header sai = 0, `read` ngắn = 0, vi phạm FIFO = 0, lỗi `read`/`write` = 0 |
-| S02, stress ghi 65–1500 byte | đạt. dev0 ghi và đọc 67 567 032 byte, dev1 64 993 600 byte, số byte từng giá trị khớp tuyệt đối |
+| S01, stress bản ghi 61 byte | đạt. dev0 ghi và đọc đúng 993 996 bản ghi, dev1 1 026 521. Cả hai: lost = 0, dup = 0, checksum hỏng = 0, header sai = 0, `read` ngắn = 0, vi phạm FIFO = 0, lỗi `read`/`write` = 0 |
+| S02, stress ghi 65–1500 byte | đạt. dev0 ghi và đọc 55 904 550 byte, dev1 67 779 962 byte, số byte từng giá trị khớp tuyệt đối |
 | `rmmod` khi còn file mở | bị từ chối (`rmmod: ERROR: Module sbpipe is in use`, `refcnt=2`) |
 | `rmmod` sau khi đóng hết | thành công, không còn module, node, class, major |
 | `insmod capacity=10` | bị từ chối (`sbpipe: capacity must be 64..1048576, got 10`), không để lại gì |
 | T01–T23 chạy lại với `capacity=100` | 23/23 đạt |
 | `dmesg` của lần chạy | 5 dòng, đều của `sbpipe` (loaded, unloaded, từ chối `capacity=10`, loaded, unloaded). Không có BUG, WARNING, Oops hay cảnh báo lockdep |
 
-Tổng kết cuối log: `SUMMARY: 25 passed, 0 failed` rồi `ALL TESTS PASSED`. Phần chạy trong guest mất khoảng 3 phút (từ 5909 s đến 6096 s theo đồng hồ kernel).
+Tổng kết cuối log: `SUMMARY: 25 passed, 0 failed` rồi `ALL TESTS PASSED`. Phần chạy trong guest mất khoảng 3 phút (từ 1899 s đến 2087 s theo đồng hồ kernel).
 
 Tốc độ stress khoảng 16–17 nghìn bản ghi mỗi giây trên mỗi thiết bị, thấp vì guest chạy trên QEMU và kernel bật lockdep. Số lần ghi/đọc vẫn đủ lớn để bắt race, như bản `bug-nolock` cho thấy.
 
@@ -153,15 +153,15 @@ Tốc độ stress khoảng 16–17 nghìn bản ghi mỗi giây trên mỗi thi
 
 | Biến thể | Test thất bại (capacity 4096) | Dấu hiệu trong log |
 |---|---|---|
-| `bug-nolock` (stress 20 s, 10 s) | T22, T23, S01, S02 | T22 vòng 18: 6 reader cùng trả về sau một lần ghi 1 byte. S01 dev0: ghi 446 893 bản ghi, đọc nguyên vẹn 64 699, mất 434 583, trùng 52 389, 3 689 992 lần sai checksum, 3 180 lần sai thứ tự FIFO, cả 4 reader không bao giờ thấy EOF. S02: `dev0 reader HUNG` |
-| `bug-recheck` (stress 10 s, 5 s) | T22, T23, S01 | T22 vòng 0: 2 reader trả về; T23 vòng 0: `writer wrote 0`. S01: dev0 mất 395, dev1 mất 228, mỗi thiết bị có 3 lần `write` trả số byte khác 61 (`wr_err=3`). S02 vẫn đạt |
+| `bug-nolock` (stress 20 s, 10 s) | T22, T23, S01, S02 | T22 vòng 9: 6 reader cùng trả về sau một lần ghi 1 byte. S01 dev0: ghi 498 700 bản ghi, đọc nguyên vẹn 74 600, mất 487 731, trùng 63 631, 4 341 021 lần sai checksum, 3 648 lần sai thứ tự FIFO, cả 4 reader không bao giờ thấy EOF. S02: `dev0 reader HUNG` |
+| `bug-recheck` (stress 10 s, 5 s) | T22, T23, S01 | T22 vòng 8: 3 reader trả về; T23 vòng 0: `writer 0 wrote 0 instead of 20`. S01: dev0 mất 7, dev1 mất 102, mỗi thiết bị có 3 lần `write` trả số byte khác 61 (`wr_err=3`). S02 vẫn đạt |
 | `bug-sleep` (stress 10 s, 5 s) | T05, T06, T08, T09, T13, T22, T23, S01, S02 | các test bị `alarm()` ngắt (`killed by signal 14`). S01: cả 4 writer của dev0 `HUNG`, `wrote=0 read=0`. S02: `dev0 writer HUNG`. Cả lần chạy mất khoảng 16 phút vì mỗi test treo phải chờ hết `alarm()` |
 
 Với `capacity=100`, các bản lỗi thất bại ở T22, T23 (`bug-nolock`, `bug-recheck`) và T05, T06, T08, T09, T13, T22, T23 (`bug-sleep`), nên M04 thất bại ở cả ba. `dmesg` của cả ba bản vẫn sạch (D01 đạt), xem phân tích trong `TEST_CASES.md`.
 
 ### `dmesg_full.log`
 
-Đây là toàn bộ `dmesg` của lần boot, 510 dòng, chứa **sáu** lần nạp `sbpipe` với `capacity=4096`: bốn lần có log trong `logs/` và hai lần chạy trước đó (một `bug-sleep` lúc 683 s và một lần chạy bản đúng lúc 2301 s) mà `tests_*.log` đã bị ghi đè bằng lần chạy sau. Không dòng nào trong đó khớp BUG, WARNING, Oops, Call Trace, cảnh báo lockdep hay `sleeping function called`. Các dòng đáng chú ý nhưng không phải lỗi của driver: `sbpipe: loading out-of-tree module taints kernel.` (lần nạp đầu), ba dòng `kworker/dying (...) used greatest stack depth` (thông báo thống kê độ sâu stack) và vài dòng của `systemd-journald` lúc khởi động.
+Đây là toàn bộ `dmesg` của lần boot (496 dòng, 0 đến 2087 s), và nó chứa đúng bốn lần nạp `sbpipe` với `capacity=4096`, ứng với bốn log ở trên (không còn lần chạy nào khác). Quét toàn bộ file không thấy BUG, WARNING, Oops, Call Trace, cảnh báo lockdep, `sleeping function called` hay hung task. Dòng duy nhất khớp chữ "warning" là thông báo của `systemd` lúc boot về IP firewall. Hai dòng `kworker/dying (...) used greatest stack depth` (trong lúc chạy `bug-sleep`) là thông báo thống kê của kernel, không phải lỗi.
 
 ## Thiết kế
 
@@ -213,3 +213,4 @@ Trình tự khi phải chờ (hàm `sb_wait_readable` và `sb_wait_writable`): l
 Module biên dịch bằng cờ chuẩn của Kbuild cộng `-Wall -Wno-unused-parameter`, không có cảnh báo nào từ `sbpipe.c`. `-Wno-unused-parameter` để tránh cảnh báo cho các tham số `inode` và `ppos` mà các hàm của `file_operations` buộc phải khai báo nhưng không dùng. Khi thử thêm `-Wextra` cho module, các cảnh báo xuất hiện nằm trong header của kernel (`-Wtype-limits`), không nằm trong `sbpipe.c`, nên không đưa `-Wextra` vào `Makefile`. `test_sbpipe.c` biên dịch với `-Wall -Wextra -O2` và không có cảnh báo.
 
 Khi build, `modpost` có thể in dòng "You may get many unresolved symbol warnings" nếu cây kernel chưa được build đầy đủ. Đó là thông báo của cây kernel, không liên quan tới code.
+
