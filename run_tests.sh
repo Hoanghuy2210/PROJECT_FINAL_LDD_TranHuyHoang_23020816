@@ -38,7 +38,7 @@ if [ "$(nproc)" -lt 2 ]; then
 	exit 2
 fi
 
-# ---------------------------------------------------------------- bắt đầu --
+# - bắt đầu -
 lsmod | grep -q '^sbpipe ' && rmmod sbpipe
 sleep 0.5
 BASE=$(dmesg | wc -l)			# mọi dòng dmesg sau mốc này thuộc về lần chạy test
@@ -57,7 +57,7 @@ STRESS_SECS=$STRESS_SECS BULK_SECS=$BULK_SECS \
 rc=$?
 [ $rc -eq 0 ] || { echo "test_sbpipe exit status $rc"; fails=$((fails + 1)); }
 
-# ------------------------------------------------------ hành vi của rmmod --
+# -hành vi của rmmod -
 echo; echo "=== module life-cycle ==="
 exec 3<>/dev/sbpipe0
 if rmmod sbpipe 2>/tmp/rmmod.err; then
@@ -96,7 +96,7 @@ else
 	fail M04 "insmod capacity=100 failed"
 fi
 
-# ---------------------------------------------------------------- dmesg --
+# - dmesg --
 echo; echo "=== dmesg check ==="
 dmesg | tail -n +$((BASE + 1)) > "$DMLOG"
 cat "$DMLOG"
